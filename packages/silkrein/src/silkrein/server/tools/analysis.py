@@ -335,6 +335,12 @@ def enhanced_erc_report(
     does not judge because they are passive, and pins of unknown purpose.
 
     Each regulator against its load is in ``analyze_power_tree``.
+
+    ``control_pins`` and ``dependencies`` say how much the enable-tree and
+    power-cycle parts had to look at (``cycles.cycle_count`` comes from the
+    cycle check itself). A count of 0 is no pass — on the command line this report
+    exits 3 (not assessed) when either is 0 and nothing else is wrong, matching
+    ``analyze_enable_tree`` and ``check_power_cycles_tool``.
     """
     from silkrein.analysis.analysis.i2c_pullups import check_i2c_pullups
     g = NetGraph.from_describe(describe_project(project_path))
@@ -354,6 +360,8 @@ def enhanced_erc_report(
             "mermaid": render_enable_tree(et),
         },
         "cycles": cycles,
+        "control_pins": verify_summary.control_pins(g, et),
+        "dependencies": verify_summary.dependencies(pt["causality"]),
         "support_pins": check_support_pins(g),
         **rail_voltage_report(g.nets, rail_voltages),
         "i2c_pullups": check_i2c_pullups(
