@@ -309,79 +309,41 @@ def _detect_pulls_and_effective_voltage(graph: NetGraph) -> None:
             tags.sources["pull_down_rail"] = "rule"
 
 
-# Polarity-token pairs for differential signal naming. More specific tokens
-# (D+/D-, DP/DM) come first so we don't match the bare "+" in "D+".
-_POLARITY_SUBS: list[tuple[str, str]] = [
-    ("D+", "D-"),     # USB: e.g. Net-(J1-D+)/Net-(J1-D-)
-    ("DP", "DM"),     # USB: e.g. Net-(U6-DP1)/Net-(U6-DM1)
-    ("_DP", "_DM"),   # Explicit _DP/_DM pairs
-    ("_P", "_N"),     # Generic P/N (LVDS_TX_P/LVDS_TX_N)
-    ("TX_P", "TX_N"),
-    ("RX_P", "RX_N"),
-]
-
-
 def _identify_diff_pairs(graph: NetGraph) -> None:
-    """Phase 12a — pair differential signal nets by name convention.
+    """Phase 12a — pair differential signal nets via the shared core recogniser.
 
-    Approach: for each net, try substituting each positive polarity token
-    with its negative counterpart. If the resulting name also exists in the
-    netlist, we've found a pair. Tag both nets symmetrically.
-
-    Handles: ``USB_DP/USB_DM``, ``Net-(U6-DP1)/Net-(U6-DM1)``,
-    ``LVDS_TX_P/LVDS_TX_N``, and similar. Does **not** handle cases where
-    partner nets have additional suffixes that also differ (e.g.
-    ``Net-(J1-D+-PadA6)`` vs ``Net-(J1-D--PadA7)`` — pad numbers differ too),
-    which requires structural (connector-pin) matching. See LIMITATIONS.md.
+    Uses :func:`silkrein.core.diff_pair_names.find_diff_pairs` (#852) so
+    analysis, length matching and review agree on the same 20 spellings.
+    Does **not** handle cases where partner nets have additional suffixes that
+    also differ (e.g. ``Net-(J1-D+-PadA6)`` vs ``Net-(J1-D--PadA7)`` — pad
+    numbers differ too), which requires structural connector-pin matching.
     """
+    from silkrein.core.diff_pair_names import find_diff_pairs
+
     all_names = set(graph.nets.keys())
     # #702: a pair the spec declared is not re-paired by name, from either end.
     declared = {n for n, t in graph.net_tags.items() if t.sources.get("diff_partner") == SPEC}
     all_names -= declared
-    already_paired: set[str] = set(declared)
 
-    for name in list(graph.nets.keys()):
-        if name in already_paired:
+    for pos, neg in find_diff_pairs(sorted(all_names)):
+        ta = graph.net_tags.get(pos)
+        tb = graph.net_tags.get(neg)
+        if ta is None or tb is None:
             continue
-        for pos, neg in _POLARITY_SUBS:
-            if pos not in name:
-                continue
-            # Try replacing first occurrence, and last (some names have
-            # multiple polarity-looking tokens — e.g. sheet paths).
-            candidates: list[str] = []
-            first_idx = name.find(pos)
-            if first_idx != -1:
-                candidates.append(name[:first_idx] + neg + name[first_idx + len(pos):])
-            last_idx = name.rfind(pos)
-            if last_idx != first_idx and last_idx != -1:
-                candidates.append(name[:last_idx] + neg + name[last_idx + len(pos):])
-
-            partner = next((c for c in candidates if c in all_names and c != name), None)
-            if partner is None:
-                continue
-
-            ta = graph.net_tags.get(name)
-            tb = graph.net_tags.get(partner)
-            if ta is None or tb is None:
-                continue
-            ta.diff_partner = partner
-            ta.signal_class = "diff_pair"
-            ta.sources["diff_partner"] = "rule"
-            ta.sources["signal_class"] = "rule_diff_pair"
-            tb.diff_partner = name
-            tb.signal_class = "diff_pair"
-            tb.sources["diff_partner"] = "rule"
-            tb.sources["signal_class"] = "rule_diff_pair"
-
-            already_paired.add(name)
-            already_paired.add(partner)
-            break
+        ta.diff_partner = neg
+        ta.signal_class = "diff_pair"
+        ta.sources["diff_partner"] = "rule"
+        ta.sources["signal_class"] = "rule_diff_pair"
+        tb.diff_partner = pos
+        tb.signal_class = "diff_pair"
+        tb.sources["diff_partner"] = "rule"
+        tb.sources["signal_class"] = "rule_diff_pair"
 
 
 # Positive/negative polarity tokens that can appear inside a connector pin's
 # ``pinfunction``. Kept narrow — connector pinfunctions are typically short
 # (``D+_A6``, ``DP_1``) so we don't need the broader substitution ladder
-# ``_POLARITY_SUBS`` uses for signal-net names.
+# ``POLARITY_SUBS`` uses for signal-net names.
 _CONN_POS_TOKENS = ("D+", "DP")
 _CONN_NEG_TOKENS = ("D-", "DM")
 

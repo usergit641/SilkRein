@@ -173,8 +173,12 @@ def length_match(r: Review) -> dict:
     groups = got["groups"]
     gaps = [(n["group"], n["why"]) for n in got["not_checked"] if n.get("group")]
     if not groups:
+        import re as _re
+
+        from silkrein.core.diff_pair_names import no_pair_reason
+        names = _re.findall(r'\(net \d+ "([^"]+)"\)', r.pcb.read_text(errors="replace"))
         return na(short("; ".join(why for _g, why in gaps)) if gaps
-                  else "no differential pair recognised by name")
+                  else no_pair_reason(names, "no differential pair recognised by name"))
     if not limits:
         return {**na(f"{len(groups)} pair(s) found but no skew budget to judge them by "
                      "(inputs.length_match.tolerance_ps)"),
