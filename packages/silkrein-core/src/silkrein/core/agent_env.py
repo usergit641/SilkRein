@@ -5,8 +5,10 @@ leaves process markers its children inherit and names itself in the MCP
 ``initialize`` handshake (``clientInfo.name``: ``claude-code``, ``opencode``,
 ``pi``). The model selected in the session is visible only where the agent
 exports it: Pi puts ``PI_MODEL`` and ``PI_PROVIDER`` into its tools'
-environment; OpenCode exports no selected model to child processes. An explicit
-``SILKREIN_AGENT_MODEL`` (``SILKREIN_AGENT_PROVIDER`` optional) always wins.
+environment; OpenCode exports no selected model to child processes, so its
+launcher must set ``SILKREIN_AGENT_MODEL`` explicitly. The server's own calls
+use an ``anthropic.Anthropic()`` client, so a detected model is used only when
+its provider is ``anthropic``; otherwise the caller's fallback stands.
 Nothing is guessed: an unknown agent or model is ``None``.
 """
 from __future__ import annotations
@@ -78,6 +80,46 @@ def selected_model(agent: str | None,
             provider = str(env.get("PI_PROVIDER", "")).strip() or None
             return {"model": model, "provider": provider, "source": "env:PI_MODEL"}
     return {"model": None, "provider": None, "source": None}
+
+
+def _is_anthropic(provider: object) -> bool:
+    return str(provider or "").strip().lower() == "anthropic"
+
+
+def default_model(fallback: str,
+                  environ: Mapping[str, str] | None = None) -> str:
+    """The agent's model when its provider is Anthropic, else ``fallback``.
+
+    The server's own model calls build an ``anthropic.Anthropic()`` client, so a
+    model from another provider (e.g. ``deepseek-v4.1-flash`` from
+    ``opencode-go``) must not be sent there; it would fail where the built-in
+    default works. ``SILKREIN_AGENT_PROVIDER`` / ``PI_PROVIDER`` must name
+    ``anthropic`` for the detected model to be used.
+    """
+    env = os.environ if environ is None else environ
+    seen = from_environ(env)
+    picked = selected_model(seen["name"], env)
+    if picked["model"] and _is_anthropic(picked["provider"]):
+        return picked["model"]
+    return fallback
+
+
+def resolve_model(model: str | None, fallback: str, *,
+                  env_override: str | None = None,
+                  environ: Mapping[str, str] | None = None) -> str:
+    """Model id at call time: explicit argument, env override, agent, fallback.
+
+    ``None`` means "not given"; any string passed by the caller, including
+    ``fallback`` itself, is returned unchanged.
+    """
+    if model is not None:
+        return model
+    env = os.environ if environ is None else environ
+    if env_override:
+        value = str(env.get(env_override, "") or "").strip()
+        if value:
+            return value
+    return default_model(fallback, env)
 
 
 def agent_info(client: Mapping[str, str] | None = None,

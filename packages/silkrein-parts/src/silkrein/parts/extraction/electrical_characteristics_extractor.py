@@ -26,6 +26,7 @@ from silkrein.parts.extraction.extractor import document_message
 from silkrein.parts.extraction.model_config import (
     DEFAULT_EXTRACTION_EFFORT,
     DEFAULT_EXTRACTION_MODEL,
+    resolve_model,
 )
 from silkrein.parts.extraction.pdf_text import CONTENTS_LINE
 from silkrein.parts.footprints.triage_conditions import SENSED, SENSES, measured_at_problems
@@ -227,7 +228,7 @@ def request_params(pdf_bytes: bytes, *, model: str, max_tokens: int,
 
 
 def extract_electrical_characteristics(
-        pdf_path: Path | str, *, client: Any = None, model: str = DEFAULT_MODEL,
+        pdf_path: Path | str, *, client: Any = None, model: str | None = None,
         max_tokens: int = DEFAULT_MAX_TOKENS, part_number_hint: str | None = None,
         pages: list[int] | None = None) -> dict:
     """Run the extraction on ``pages`` (0-indexed; default
@@ -235,6 +236,8 @@ def extract_electrical_characteristics(
     never raises on an ordinary failure (no PDF, no SDK or key, refusal,
     truncation, a response that does not parse, API error). ``usage_unknown`` marks a
     call that failed after it was sent: it may have been billed."""
+    model = resolve_model(model, DEFAULT_MODEL,
+                          env_override="KICAD_MCP_EXTRACTION_MODEL")
     pdf_path = Path(pdf_path)
     if not pdf_path.is_file():
         return {"ok": False, "error": f"PDF not found: {pdf_path}"}

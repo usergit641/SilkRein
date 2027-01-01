@@ -44,6 +44,7 @@ from silkrein.parts.extraction.extractor import document_message
 from silkrein.parts.extraction.model_config import (
     DEFAULT_EXTRACTION_EFFORT,
     DEFAULT_EXTRACTION_MODEL,
+    resolve_model,
 )
 from silkrein.parts.extraction.model_reply import ask
 from silkrein.parts.extraction.models import FootprintExtraction
@@ -383,7 +384,7 @@ def check_land_pattern(
     original: FootprintExtraction,
     *,
     client: Any = None,
-    model: str = DEFAULT_EXTRACTION_MODEL,
+    model: str | None = None,
     effort: str = DEFAULT_EXTRACTION_EFFORT,
     max_tokens: int = DEFAULT_CHECK_MAX_TOKENS,
     part_number_hint: str | None = None,
@@ -397,6 +398,8 @@ def check_land_pattern(
     ``part_number_hint`` (:func:`.datasheet_pages.load_datasheet_pages`). ``client`` is an
     ``anthropic.Anthropic``; built lazily from the environment when omitted.
     """
+    model = resolve_model(model, DEFAULT_EXTRACTION_MODEL,
+                          env_override="KICAD_MCP_EXTRACTION_MODEL")
     started = time.monotonic()
     base: dict[str, Any] = {"model": model}
     sent: SentPages | None = None

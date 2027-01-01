@@ -61,7 +61,6 @@ def extract_layout_recipe(
     restating itself, not evidence the datasheet said it.
     """
     from silkrein.authoring.authoring.recipes.recipe_extractor import (
-        DEFAULT_MODEL,
         extract_recipe,
         find_recipe_pages,
     )
@@ -77,7 +76,7 @@ def extract_layout_recipe(
         page_err = None
     comps = [str(c) for c in (components or [])]
     res = extract_recipe(pdf, part, comps, name=name or part.lower(),
-                         model=model or DEFAULT_MODEL, payload=payload)
+                         model=model, payload=payload)
     out: dict[str, Any] = {
         "ok": res.ok, "pdf_path": res.pdf_path,
         "pages": pages, "page_finder_error": page_err,

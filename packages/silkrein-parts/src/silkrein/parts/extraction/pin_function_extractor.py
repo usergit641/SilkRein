@@ -29,6 +29,7 @@ from silkrein.parts.extraction.extractor import document_message
 from silkrein.parts.extraction.model_config import (
     DEFAULT_EXTRACTION_EFFORT,
     DEFAULT_EXTRACTION_MODEL,
+    resolve_model,
 )
 from silkrein.parts.extraction.model_reply import ask
 
@@ -205,7 +206,7 @@ class PinFunctionExtraction(BaseModel):
 
 
 def extract_pin_functions(pdf_path: Path | str, *, client: Any = None,
-                          model: str = DEFAULT_EXTRACTION_MODEL,
+                          model: str | None = None,
                           max_tokens: int = DEFAULT_MAX_TOKENS,
                           part_number_hint: str | None = None,
                           package_hint: str | None = None) -> dict:
@@ -213,6 +214,8 @@ def extract_pin_functions(pdf_path: Path | str, *, client: Any = None,
     never raises on an ordinary failure (no PDF, no key, refusal, API error).
     ``client`` is an ``anthropic.Anthropic``; built lazily from
     ``ANTHROPIC_API_KEY`` when omitted."""
+    model = resolve_model(model, DEFAULT_EXTRACTION_MODEL,
+                          env_override="KICAD_MCP_EXTRACTION_MODEL")
     pdf_path = Path(pdf_path)
     if not pdf_path.is_file():
         return {"ok": False, "error": f"PDF not found: {pdf_path}"}

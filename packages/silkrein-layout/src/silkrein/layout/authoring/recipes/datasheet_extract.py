@@ -30,10 +30,11 @@ from pathlib import Path
 from typing import Any, Optional
 
 from pydantic import BaseModel, Field
+from silkrein.core.agent_env import default_model, resolve_model
 
 from .datasheet_placement import DatasheetRef, DatasheetSlot, _wrap180
 
-DEFAULT_MODEL = "claude-opus-4-8"
+DEFAULT_MODEL = default_model("claude-opus-4-8")
 
 _MEDIA = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
           ".gif": "image/gif", ".webp": "image/webp"}
@@ -109,7 +110,7 @@ def _image_block(path: Path) -> dict:
 def extract_datasheet_ref(
     figure: "str | Path", part: str, components: "list[str]", *,
     name: str = "extracted", source: str = "",
-    client: Any = None, model: str = DEFAULT_MODEL, max_tokens: int = 4096,
+    client: Any = None, model: str | None = None, max_tokens: int = 4096,
     payload: "dict | FigureExtraction | None" = None,
 ) -> DatasheetRef:
     """Read a layout figure and return a :class:`DatasheetRef`.
@@ -123,6 +124,7 @@ def extract_datasheet_ref(
     if payload is not None:
         return ref_from_payload(payload, name=name, source=source)
 
+    model = resolve_model(model, DEFAULT_MODEL)
     import anthropic  # local: only needed for the live path
     if client is None:
         client = anthropic.Anthropic()

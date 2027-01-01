@@ -5,7 +5,11 @@ footprint land-pattern check pass and the pin-limit pass) and the CLI bench
 default to one model id and one effort level, so bumping either is a one-line
 change here rather than a hunt across modules. Override per-run without editing code via the
 ``KICAD_MCP_EXTRACTION_MODEL`` and ``KICAD_MCP_EXTRACTION_EFFORT`` environment
-variables.
+variables. With no override, the model selected in the host agent stands in for
+the fallback below only when its provider is ``anthropic`` (a Pi session's
+``PI_MODEL`` / ``PI_PROVIDER``, or ``SILKREIN_AGENT_MODEL`` /
+``SILKREIN_AGENT_PROVIDER`` under any agent; see
+:mod:`silkrein.core.agent_env`).
 
 Why Opus 5.6 (#680): models up to 5.5 compile the answer's JSON schema into a grammar
 with a size limit of its own, and ``claude-opus-5-5`` refused every footprint reading
@@ -30,11 +34,15 @@ from __future__ import annotations
 
 import os
 
+from silkrein.core.agent_env import default_model, resolve_model
+
 # Top-tier extraction model. Bump this one line when a newer Opus lands (and
 # re-run the bench — see module docstring). ``KICAD_MCP_EXTRACTION_MODEL``
-# overrides it for a single process without a code change.
-DEFAULT_EXTRACTION_MODEL: str = os.environ.get(
-    "KICAD_MCP_EXTRACTION_MODEL", "claude-opus-5-6"
+# overrides it for a single process without a code change; otherwise the host
+# agent's selected model, when it has one, wins over the fallback.
+DEFAULT_EXTRACTION_MODEL: str = (
+    os.environ.get("KICAD_MCP_EXTRACTION_MODEL")
+    or default_model("claude-opus-5-6")
 )
 
 # Effort sent as ``output_config={"effort": ...}`` by every extraction pass.
@@ -45,4 +53,4 @@ DEFAULT_EXTRACTION_EFFORT: str = os.environ.get(
 )
 
 
-__all__ = ["DEFAULT_EXTRACTION_EFFORT", "DEFAULT_EXTRACTION_MODEL"]
+__all__ = ["DEFAULT_EXTRACTION_EFFORT", "DEFAULT_EXTRACTION_MODEL", "resolve_model"]

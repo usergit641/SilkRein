@@ -35,6 +35,7 @@ from silkrein.parts.extraction.extractor import document_message
 from silkrein.parts.extraction.model_config import (
     DEFAULT_EXTRACTION_EFFORT,
     DEFAULT_EXTRACTION_MODEL,
+    resolve_model,
 )
 from silkrein.parts.extraction.model_reply import ask
 from silkrein.parts.extraction.models import PinoutExtraction
@@ -204,7 +205,7 @@ def extract_pinout_table(
     pdf_path: Path | str,
     *,
     client: Any = None,
-    model: str = DEFAULT_MODEL,
+    model: str | None = None,
     max_tokens: int = DEFAULT_MAX_TOKENS,
     part_number_hint: Optional[str] = None,
     package_hint: Optional[str] = None,
@@ -245,6 +246,8 @@ def extract_pinout_table(
         violations / network errors / refusals all come back as
         ``ok=False`` with a structured ``error`` field.
     """
+    model = resolve_model(model, DEFAULT_MODEL,
+                          env_override="KICAD_MCP_EXTRACTION_MODEL")
     pdf_path = Path(pdf_path)
     if not pdf_path.is_file():
         return PinoutExtractionResult(

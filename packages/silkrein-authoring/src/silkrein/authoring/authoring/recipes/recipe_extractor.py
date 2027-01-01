@@ -31,9 +31,10 @@ from pathlib import Path
 from typing import Any, Optional
 
 from pydantic import BaseModel, Field
+from silkrein.core.agent_env import default_model, resolve_model
 from silkrein.layout.authoring.recipes.schema import SIDE_OCTANTS, LayoutRecipe
 
-DEFAULT_MODEL = "claude-opus-4-8"
+DEFAULT_MODEL = default_model("claude-opus-4-8")
 
 # Layout-section patterns for page slicing (the figure + layout-guidelines text).
 # Reuses the page_finder primitives; kept here so page_finder stays untouched.
@@ -274,7 +275,7 @@ def build_recipe_prompt(part: str, components: "list[str]") -> str:
 
 def extract_recipe(
     pdf_path: "str | Path", part: str, components: "list[str]", *,
-    name: str = "extracted", client: Any = None, model: str = DEFAULT_MODEL,
+    name: str = "extracted", client: Any = None, model: str | None = None,
     max_tokens: int = 12000, payload: "dict | RecipeExtraction | None" = None,
 ) -> RecipeExtractionResult:
     """Extract a draft :class:`LayoutRecipe` from a datasheet PDF.
@@ -285,6 +286,7 @@ def extract_recipe(
       ``client`` is built if not supplied, reading ``ANTHROPIC_API_KEY``).
     Never raises: failures come back as ``ok=False`` with ``error`` set.
     """
+    model = resolve_model(model, DEFAULT_MODEL)
     pdf = Path(pdf_path)
     sliced_pages = None
     try:

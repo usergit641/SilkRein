@@ -46,6 +46,7 @@ from silkrein.parts.extraction.evidence import check_citations
 from silkrein.parts.extraction.model_config import (
     DEFAULT_EXTRACTION_EFFORT,
     DEFAULT_EXTRACTION_MODEL,
+    resolve_model,
 )
 from silkrein.parts.extraction.model_reply import ask
 from silkrein.parts.extraction.models import FootprintExtraction
@@ -280,7 +281,7 @@ def extract_footprint_dims(
     pdf_path: Path | str,
     *,
     client: Any = None,
-    model: str = DEFAULT_MODEL,
+    model: str | None = None,
     max_tokens: int = DEFAULT_MAX_TOKENS,
     part_number_hint: Optional[str] = None,
     slice_pdf: bool = True,
@@ -310,6 +311,8 @@ def extract_footprint_dims(
     says so; a datasheet no longer than that is sent whole. Set False to always
     send the full PDF.
     """
+    model = resolve_model(model, DEFAULT_MODEL,
+                          env_override="KICAD_MCP_EXTRACTION_MODEL")
     pdf_path = Path(pdf_path)
     if not pdf_path.is_file():
         return ExtractionResult(

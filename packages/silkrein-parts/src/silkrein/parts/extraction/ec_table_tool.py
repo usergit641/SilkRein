@@ -36,7 +36,10 @@ from silkrein.parts.datasheets.resolvers import splits_a_package, ti_ldo_familie
 from silkrein.parts.extraction import bench_cost
 from silkrein.parts.extraction import electrical_characteristics as EC
 from silkrein.parts.extraction import electrical_characteristics_extractor as X
-from silkrein.parts.extraction.model_config import DEFAULT_EXTRACTION_MODEL
+from silkrein.parts.extraction.model_config import (
+    DEFAULT_EXTRACTION_MODEL,
+    resolve_model,
+)
 from silkrein.parts.extraction.pdf_text import PdfText
 from silkrein.parts.footprints.triage_conditions import (
     CONDITION_UNITS,
@@ -413,7 +416,7 @@ def get_table(part_number: str, cache_dir: Path | str, *, datasheet_url: str | N
               pdf_path: str | None = None, manufacturer: str | None = None,
               pages: list[int] | None = None, page_images: bool = False,
               confirm_spend: bool = False, max_usd: float | None = None,
-              overwrite: bool = False, model: str = DEFAULT_EXTRACTION_MODEL,
+              overwrite: bool = False, model: str | None = None,
               supply: Callable[..., dict] | None = None,
               fetch: Callable[..., Any] | None = None,
               extractor: Callable[..., dict] | None = None) -> dict:
@@ -421,6 +424,8 @@ def get_table(part_number: str, cache_dir: Path | str, *, datasheet_url: str | N
     schema and the cost of the model pass (``status: needs_table``), else (told to
     spend) the extracted table. ``supply``, ``fetch`` and ``extractor`` replace the
     distributor lookup, the download and the model call."""
+    model = resolve_model(model, DEFAULT_EXTRACTION_MODEL,
+                          env_override="KICAD_MCP_EXTRACTION_MODEL")
     from silkrein.parts.datasheets import fetch as _fetch
     from silkrein.parts.footprints.supply import resolve_supply
 

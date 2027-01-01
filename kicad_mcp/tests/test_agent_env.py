@@ -9,8 +9,10 @@ from silkrein.core.agent_env import (
     OPENCODE,
     PI,
     agent_info,
+    default_model,
     from_client,
     from_environ,
+    resolve_model,
     selected_model,
 )
 
@@ -105,6 +107,59 @@ def test_pi_model_is_not_taken_for_another_agent():
     assert selected_model(OPENCODE, {"PI_MODEL": "claude-opus-4-5"})["model"] is None
 
 
+def test_default_model_uses_only_an_anthropic_agent_model():
+    assert default_model("fallback", {}) == "fallback"
+    assert default_model("fallback", {"AI_AGENT": "opencode"}) == "fallback"
+    assert default_model("fallback", {"AI_AGENT": "pi",
+                                      "PI_MODEL": "claude-opus-4-5"}) == "fallback"
+    assert default_model("fallback", {"AI_AGENT": "pi",
+                                      "PI_MODEL": "claude-opus-4-5",
+                                      "PI_PROVIDER": "anthropic"}) == "claude-opus-4-5"
+    assert default_model("fallback", {"OPENCODE": "1",
+                                      "SILKREIN_AGENT_MODEL": "my-model",
+                                      "SILKREIN_AGENT_PROVIDER": "anthropic"}) == "my-model"
+    assert default_model("fallback", {"OPENCODE": "1",
+                                      "SILKREIN_AGENT_MODEL": "deepseek-v4.1-flash",
+                                      "SILKREIN_AGENT_PROVIDER": "opencode-go"}) == "fallback"
+
+
+def test_resolve_model_keeps_an_explicit_model_and_honours_none():
+    env = {"OPENCODE": "1", "SILKREIN_AGENT_MODEL": "claude-opus-4-5",
+           "SILKREIN_AGENT_PROVIDER": "anthropic"}
+    assert resolve_model("claude-opus-5-6", "claude-opus-5-6",
+                         environ=env) == "claude-opus-5-6"
+    assert resolve_model(None, "claude-opus-5-6", environ=env) == "claude-opus-4-5"
+    assert resolve_model(None, "claude-opus-5-6",
+                         env_override="KICAD_MCP_EXTRACTION_MODEL",
+                         environ={**env, "KICAD_MCP_EXTRACTION_MODEL": "claude-extract"}) == "claude-extract"
+    assert resolve_model(None, "claude-opus-5-6",
+                         environ={"OPENCODE": "1",
+                                  "SILKREIN_AGENT_MODEL": "deepseek-v4.1-flash",
+                                  "SILKREIN_AGENT_PROVIDER": "opencode-go"}) == "claude-opus-5-6"
+
+
+def test_extraction_default_uses_the_provider_gated_agent_model():
+    """The value of ``DEFAULT_EXTRACTION_MODEL`` for a fresh server process."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.delenv("KICAD_MCP_EXTRACTION_MODEL", raising=False)
+        mp.setenv("AI_AGENT", "pi")
+        mp.setenv("PI_MODEL", "claude-opus-4-5")
+        mp.setenv("PI_PROVIDER", "anthropic")
+        assert default_model("claude-opus-5-6") == "claude-opus-4-5"
+        mp.setenv("PI_PROVIDER", "openrouter")
+        assert default_model("claude-opus-5-6") == "claude-opus-5-6"
+
+
+def test_recipe_and_datasheet_defaults_use_the_provider_gated_agent_model():
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("AI_AGENT", "pi")
+        mp.setenv("PI_MODEL", "claude-opus-4-5")
+        mp.setenv("PI_PROVIDER", "anthropic")
+        assert default_model("claude-opus-4-8") == "claude-opus-4-5"
+        mp.setenv("PI_PROVIDER", "zai")
+        assert default_model("claude-opus-4-8") == "claude-opus-4-8"
+
+
 def test_agent_info_without_markers_is_null():
     got = agent_info(None, {})
     assert got["name"] is None and got["model"] is None
@@ -140,3 +195,24 @@ def test_client_info_comes_from_the_initialize_handshake():
         assert got["source"] == "clientInfo:opencode"
     finally:
         request_ctx.reset(token)
+
+
+def test_extraction_pass_gates_the_detected_model_by_provider(monkeypatch, tmp_path):
+    from silkrein.parts.extraction import extractor
+
+    def boom(*_args, **_kwargs):
+        raise RuntimeError("stop before the API")
+
+    monkeypatch.setattr(extractor, "load_datasheet_pages", boom)
+    pdf = tmp_path / "part.pdf"
+    pdf.write_bytes(b"%PDF-1.4\n")
+    monkeypatch.setenv("AI_AGENT", "opencode")
+    monkeypatch.setenv("SILKREIN_AGENT_MODEL", "deepseek-v4.1-flash")
+    monkeypatch.setenv("SILKREIN_AGENT_PROVIDER", "opencode-go")
+    assert extractor.extract_footprint_dims(pdf).model == "claude-opus-5-6"
+
+    monkeypatch.setenv("SILKREIN_AGENT_MODEL", "claude-opus-4-5")
+    monkeypatch.setenv("SILKREIN_AGENT_PROVIDER", "anthropic")
+    assert extractor.extract_footprint_dims(pdf).model == "claude-opus-4-5"
+    assert extractor.extract_footprint_dims(
+        pdf, model="claude-opus-5-6").model == "claude-opus-5-6"
