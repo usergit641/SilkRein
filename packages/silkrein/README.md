@@ -33,12 +33,15 @@ Then register the `silkrein` command with your MCP client. For Claude Code:
 claude mcp add silkrein -- silkrein
 ```
 
-For OpenCode, in `opencode.json`:
+For OpenCode, in `opencode.json` (or `opencode.jsonc`), using the 2.x
+`mcp.servers` shape:
 
 ```json
 {
   "mcp": {
-    "silkrein": { "type": "local", "command": ["silkrein"] }
+    "servers": {
+      "silkrein": { "type": "local", "command": ["silkrein"] }
+    }
   }
 }
 ```
