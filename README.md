@@ -704,7 +704,7 @@ Two things stop working: <!-- legacy-name --> `python -m silkroute.server.server
 
 These still work: <!-- legacy-name --> `SILKROUTE_*` settings and the `silkroute_*` keys in DRC reports (until v1.0), and, from a checkout, the `kicad-mcp` command, `python -m kicad_mcp.server` and `import kicad_mcp` (until the `kicad_mcp` folder is retired, #638: move to `silkrein`).
 
-Register it with your MCP client (Claude Desktop / Claude Code / etc.) the same
+Register it with your MCP client (Claude Desktop / Claude Code / OpenCode / Pi / etc.) the same
 way as any stdio MCP server, pointing at the `silkrein` command (`kicad-mcp` still works). File-emitting
 and `kicad-cli` tools work without a running KiCad GUI; IPC tools require KiCad's
 PCB editor open with the API enabled and a board loaded (they self-skip cleanly
@@ -721,6 +721,8 @@ Server environment knobs:
 | `KICAD_MCP_MAX_WORKERS` | Size of that worker pool. |
 | `KICAD_MCP_PROTECT_STDOUT` | Serve the stdio transport on a private duplicate of fd 1 and point fd 1 at stderr, so an engine that redirects stdout into its log (openEMS, for the length of a solve), a stray `print()` or a child process cannot swallow or corrupt the protocol (SR-2257; default on, `0` = the SDK's bare `sys.stdout`). |
 | `KICAD_MCP_TOOL_PROFILE` | Register only a named slice of the tool surface: `design`, `review`, `authoring`, `layout`, `rf`, `antenna`, `analysis`, `sourcing`, `fab`, or a comma-separated union. Unset or `all` = every tool (the default). Profiles are unions of the groups in `evals/tool_groups.json` (`design` and `review` also list single tools); `server_info.tool_profile` reports the active one. Sizes and details: `kicad_mcp/docs/mcp_deployment.md` (SR-2584). |
+| `SILKREIN_AGENT_MODEL` | Model id for the server's model calls when no `model` argument is given: the datasheet-extraction passes and the layout-recipe tools (`extract_layout_recipe`, `extract_datasheet_layout`). Overrides the host agent's selected model; in a Pi session `PI_MODEL` is picked up automatically. `SILKREIN_AGENT_PROVIDER` names the provider beside it. `server_info.agent` reports the agent and model the server detected. |
+| `KICAD_MCP_EXTRACTION_MODEL` | Overrides the extraction passes' model, taking precedence over `SILKREIN_AGENT_MODEL` / `PI_MODEL`. `KICAD_MCP_EXTRACTION_EFFORT` sets their effort (default `high`). |
 
 Tool failures come back as structured error results rather than raw
 exceptions. A call with an argument the tool does not declare is refused by

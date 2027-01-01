@@ -33,6 +33,22 @@ Then register the `silkrein` command with your MCP client. For Claude Code:
 claude mcp add silkrein -- silkrein
 ```
 
+For OpenCode, in `opencode.json`:
+
+```json
+{
+  "mcp": {
+    "silkrein": { "type": "local", "command": ["silkrein"] }
+  }
+}
+```
+
+For Pi, from a shell (or the same `mcpServers` entry as below in `~/.pi/agent/mcp.json`):
+
+```bash
+pi mcp add silkrein -- silkrein
+```
+
 For a client with a JSON configuration, using [uv](https://docs.astral.sh/uv/) so that
 nothing has to be installed first:
 
